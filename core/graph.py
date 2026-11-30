@@ -54,3 +54,56 @@ class AirportGraph:
         self.adjacency[source].append(conveyor)
 
 
+    def get_neighbors(self, node_id: str):
+        if node_id not in self.nodes:
+            raise ValueError(f"Unknown node: {node_id}")
+
+        return self.adjacency[node_id]
+
+    def get_conveyor(self, source: str, destination: str):
+        for conveyor in self.get_neighbors(source):
+            if conveyor.destination == destination:
+                return conveyor
+
+        return None
+
+    def set_conveyor_status(
+    self,
+    source: str,
+    destination: str,
+    available: bool
+    ):
+        conveyor = self.get_conveyor(source, destination)
+
+        if conveyor is None:
+            raise ValueError(
+                f"No conveyor exists from {source} to {destination}"
+            )
+
+        conveyor.available = available
+
+
+    def node_count(self):
+        return len(self.nodes)
+
+    def conveyor_count(self):
+        return sum(len(edges) for edges in self.adjacency.values())
+
+    def display(self):
+        print("\n========== AIRPORT NETWORK ==========")
+
+        for node_id, node in self.nodes.items():
+            print(f"\n{node.name} [{node_id}] ({node.kind})")
+
+            for edge in self.adjacency[node_id]:
+                status = "ONLINE" if edge.available else "OFFLINE"
+
+                print(
+                    f"  -> {edge.destination} | "
+                    f"{edge.travel_time} time units | "
+                    f"Capacity: {edge.capacity} | {status}"
+                )
+
+        print("\n=====================================")
+        print(f"Stations: {self.node_count()}")
+        print(f"Conveyors: {self.conveyor_count()}")
