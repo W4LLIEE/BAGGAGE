@@ -1,12 +1,12 @@
-
 from dataclasses import dataclass, field
 from enum import Enum
 
 
 class BaggageStatus(Enum):
     WAITING = "waiting"
-    IN_TRANSIT = "in_transit"
     PROCESSING = "processing"
+    BLOCKED = "blocked"
+    IN_TRANSIT = "in_transit"
     DELIVERED = "delivered"
     LOST = "lost"
 
@@ -27,6 +27,14 @@ class Baggage:
     arrival_time: float = 0
     delivery_time: float = 0
 
+    station_wait_time: int = 0
+    processing_time_total: int = 0
+    conveyor_wait_time: int = 0
+    transit_time_total: int = 0
+
+    reroute_count: int = 0
+    station_entry_time: float = 0
+
     def set_route(self, route):
         self.route = route
         self.route_index = 0
@@ -44,6 +52,18 @@ class Baggage:
     def mark_delivered(self, current_time):
         self.status = BaggageStatus.DELIVERED
         self.delivery_time = current_time
+
+    def total_time(self):
+        return self.delivery_time - self.arrival_time
+
+
+    def accounted_time(self):
+        return (
+            self.station_wait_time
+            + self.processing_time_total
+            + self.conveyor_wait_time
+            + self.transit_time_total
+        )
 
     def __str__(self):
         return (
