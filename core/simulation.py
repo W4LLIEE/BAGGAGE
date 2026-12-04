@@ -31,6 +31,7 @@ class BaggageSimulation:
 
         self.processing = {}
         self.in_transit = []
+        self.pending_station_entries = []
 
         self.conveyor_load = {}
         self.peak_conveyor_load = {}
@@ -65,15 +66,21 @@ class BaggageSimulation:
         bag.arrival_time = self.time
         bag.current_node = start_node
 
-        path, _ = dijkstra(self.airport, start_node, bag.destination)
+        path, _ = dijkstra(
+            self.airport,
+            start_node,
+            bag.destination,
+        )
 
         if path is None:
             bag.status = BaggageStatus.LOST
             return
 
         bag.set_route(path)
-        self._enqueue_at_station(bag, start_node)
 
+        if not self._enqueue_at_station(bag, start_node):
+            bag.status = BaggageStatus.BLOCKED
+            self.pending_station_entries.append((bag, start_node))
 
     def release_pending_arrivals(self):
         while (
@@ -85,15 +92,35 @@ class BaggageSimulation:
 
 
     def _enqueue_at_station(self, bag, node_id):
+        node = self.airport.nodes[node_id]
+        queue = self.station_queues[node_id]
+
+        if not node.available:
+            return False
+
+        if queue.size() >= node.queue_capacity:
+            return False
+
         bag.status = BaggageStatus.WAITING
         bag.current_node = node_id
         bag.station_entry_time = self.time
 
-        queue = self.station_queues[node_id]
         queue.enqueue(bag)
 
         if queue.size() > self.station_peak_queue[node_id]:
             self.station_peak_queue[node_id] = queue.size()
+
+        return True
+
+    def process_pending_station_entries(self):
+        remaining = []
+
+        for bag, node_id in self.pending_station_entries:
+            if not self._enqueue_at_station(bag, node_id):
+                bag.station_wait_time += 1
+                remaining.append((bag, node_id))
+
+        self.pending_station_entries = remaining
 
     def process_arrivals(self):
         remaining = []
@@ -101,12 +128,27 @@ class BaggageSimulation:
         for entry in self.in_transit:
             arrival_time, bag, source, destination = entry
 
-            if arrival_time <= self.time:
-                self.conveyor_load[(source, destination)] -= 1
-                bag.move_to(destination)
-                self._enqueue_at_station(bag, destination)
-            else:
+            if arrival_time > self.time:
                 remaining.append(entry)
+                continue
+
+            queue = self.station_queues[destination]
+            node = self.airport.nodes[destination]
+
+            # Keep the bag at the conveyor exit until the
+            # destination station can accept it.
+            if (
+                not node.available
+                or queue.size() >= node.queue_capacity
+            ):
+                bag.conveyor_wait_time += 1
+                self.congestion_waits += 1
+                remaining.append(entry)
+                continue
+
+            self.conveyor_load[(source, destination)] -= 1
+            bag.move_to(destination)
+            self._enqueue_at_station(bag, destination)
 
         self.in_transit = remaining
 
@@ -162,19 +204,27 @@ class BaggageSimulation:
 
     def start_processing(self):
         for node_id, queue in self.station_queues.items():
+            node = self.airport.nodes[node_id]
+
+            if not node.available:
+                continue
+
             if node_id in self.processing or queue.is_empty():
                 continue
 
             bag = queue.dequeue()
             bag.status = BaggageStatus.PROCESSING
 
-            processing_time = self.airport.nodes[node_id].processing_time
+            processing_time = node.processing_time
 
             bag.station_wait_time += self.time - bag.station_entry_time
             bag.processing_time_total += processing_time
             self.station_bags_served[node_id] += 1
 
-            self.processing[node_id] = (self.time + processing_time, bag)
+            self.processing[node_id] = (
+                self.time + processing_time,
+                bag,
+            )
 
     def _record_tick(self):
         for node_id in self.processing:
@@ -187,6 +237,7 @@ class BaggageSimulation:
         self.finish_processing()
         self.dispatch_bags()
         self.start_processing()
+        self.process_pending_station_entries()
         self._record_tick()
         self.time += 1
 
@@ -214,9 +265,18 @@ class BaggageSimulation:
 
 
     def _remaining_route_is_available(self, bag):
-        for i in range(bag.route_index, len(bag.route) - 1):
+        for i in range(bag.route_index, len(bag.route)):
+            node_id = bag.route[i]
+
+            if not self.airport.nodes[node_id].available:
+                return False
+
+            if i == len(bag.route) - 1:
+                continue
+
             conveyor = self.airport.get_conveyor(
-                bag.route[i], bag.route[i + 1]
+                node_id,
+                bag.route[i + 1],
             )
 
             if conveyor is None or not conveyor.available:
@@ -312,6 +372,9 @@ class BaggageSimulation:
 
         for _, _, bag, node_id in self.pending_arrivals.heap:
             register(bag, f"pending:{node_id}")
+
+        for bag, node_id in self.pending_station_entries:
+            register(bag, f"pending_station:{node_id}")
 
         for node_id, queue in self.station_queues.items():
             for _, _, bag in queue.heap.heap:

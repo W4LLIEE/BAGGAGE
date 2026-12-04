@@ -201,12 +201,39 @@ class AirportNetworkView(QGraphicsView):
 
         self.scene.addItem(arrow_item)
 
-        self.conveyor_items[(source, destination)] = line
+        self.conveyor_items[(source, destination)] = (
+            line,
+            arrow_item,
+        )
+
+    def update_conveyor_visual(self, source, destination):
+        conveyor = self.airport.get_conveyor(source, destination)
+
+        if conveyor is None:
+            return
+
+        color = (
+            QColor("#E74C3C")
+            if not conveyor.available
+            else QColor("#8395A7")
+        )
+
+        items = self.conveyor_items.get((source, destination))
+
+        if items is None:
+            return
+
+        line, arrow = items
+        line.setPen(QPen(color, 4))
+        arrow.setBrush(QBrush(color))
+        arrow.setPen(QPen(color))
 
     def draw_node(self, node_id, node):
         position = self.get_position(node_id)
 
-        if node_id in self.DESTINATION_COLORS:
+        if not node.available:
+            color = "#E74C3C"
+        elif node_id in self.DESTINATION_COLORS:
             color = self.DESTINATION_COLORS[node_id]
         else:
             color = self.NODE_COLOR
@@ -231,9 +258,6 @@ class AirportNetworkView(QGraphicsView):
 
         label = QGraphicsTextItem(node_id)
         label.setDefaultTextColor(QColor("#FFFFFF"))
-        label.setFont(
-            label.font()
-        )
         label.setPos(
             position.x() - 24,
             position.y() + self.NODE_RADIUS + 5,
@@ -243,6 +267,22 @@ class AirportNetworkView(QGraphicsView):
         )
 
         self.scene.addItem(label)
+
+    def update_node_visual(self, node_id):
+        node = self.airport.nodes[node_id]
+        circle = self.node_items.get(node_id)
+
+        if circle is None:
+            return
+
+        if not node.available:
+            color = "#E74C3C"
+        elif node_id in self.DESTINATION_COLORS:
+            color = self.DESTINATION_COLORS[node_id]
+        else:
+            color = self.NODE_COLOR
+
+        circle.setBrush(QBrush(QColor(color)))
 
     def handle_selection(self):
         selected = self.scene.selectedItems()

@@ -96,15 +96,76 @@ class SimulationView(QWidget):
 
         main_layout.addWidget(self.network_view, stretch=5)
 
-        # Details for the selected station or conveyor
+        # Conveyor controls
+        self.selected_conveyor = None
+        self.selected_node = None
+
+        conveyor_group = QGroupBox("Conveyor Controls")
+        conveyor_layout = QGridLayout(conveyor_group)
+
         self.details_label = QLabel(
             "Select a station or conveyor to inspect it."
         )
-        self.details_label.setStyleSheet(
-            "font-size: 14px; padding: 8px; "
-            "background-color: #263442; border-radius: 5px;"
+        conveyor_layout.addWidget(self.details_label, 0, 0, 1, 4)
+
+        self.conveyor_status_button = QPushButton("Take Offline")
+        self.conveyor_status_button.clicked.connect(
+            self.toggle_conveyor_status
         )
-        main_layout.addWidget(self.details_label)
+
+        self.capacity_input = QSpinBox()
+        self.capacity_input.setRange(1, 1000)
+
+        self.travel_time_input = QSpinBox()
+        self.travel_time_input.setRange(1, 10000)
+
+        self.apply_conveyor_button = QPushButton("Apply Changes")
+        self.apply_conveyor_button.clicked.connect(
+            self.apply_conveyor_changes
+        )
+
+        conveyor_layout.addWidget(QLabel("Capacity:"), 1, 0)
+        conveyor_layout.addWidget(self.capacity_input, 1, 1)
+        conveyor_layout.addWidget(QLabel("Travel time:"), 1, 2)
+        conveyor_layout.addWidget(self.travel_time_input, 1, 3)
+
+        conveyor_layout.addWidget(self.conveyor_status_button, 2, 0, 1, 2)
+        conveyor_layout.addWidget(self.apply_conveyor_button, 2, 2, 1, 2)
+
+        main_layout.addWidget(conveyor_group)
+
+        self.set_conveyor_controls_enabled(False)
+
+        # Node controls
+        node_group = QGroupBox("Node Controls")
+        node_layout = QGridLayout(node_group)
+
+        self.node_details_label = QLabel("Select a station to inspect it.")
+        node_layout.addWidget(self.node_details_label, 0, 0, 1, 4)
+
+        self.node_status_button = QPushButton("Take Offline")
+        self.node_status_button.clicked.connect(self.toggle_node_status)
+
+        self.processing_time_input = QSpinBox()
+        self.processing_time_input.setRange(1, 10000)
+
+        self.queue_capacity_input = QSpinBox()
+        self.queue_capacity_input.setRange(1, 10000)
+
+        self.apply_node_button = QPushButton("Apply Changes")
+        self.apply_node_button.clicked.connect(self.apply_node_changes)
+
+        node_layout.addWidget(QLabel("Processing time:"), 1, 0)
+        node_layout.addWidget(self.processing_time_input, 1, 1)
+        node_layout.addWidget(QLabel("Queue capacity:"), 1, 2)
+        node_layout.addWidget(self.queue_capacity_input, 1, 3)
+
+        node_layout.addWidget(self.node_status_button, 2, 0, 1, 2)
+        node_layout.addWidget(self.apply_node_button, 2, 2, 1, 2)
+
+        main_layout.addWidget(node_group)
+
+        self.set_node_controls_enabled(False)
 
         # Live statistics
         stats_group = QGroupBox("Live Statistics")
@@ -158,6 +219,11 @@ class SimulationView(QWidget):
         )
 
         rate = self.arrival_rate.value()
+
+        if self.selected_conveyor is not None:
+            self.show_item_details(
+                ("conveyor", *self.selected_conveyor)
+            )
 
         for index, (bag, start_node) in enumerate(bags):
             release_time = index // rate
@@ -236,24 +302,60 @@ class SimulationView(QWidget):
         )
 
     def show_item_details(self, data):
+        self.selected_conveyor = None
+        self.selected_node = None
+
+        editable = (
+            self.simulation.time == 0
+            and not self.timer.isActive()
+        )
+
         if data[0] == "node":
             node_id = data[1]
             node = self.airport.nodes[node_id]
-            self.details_label.setText(
+
+            self.selected_node = node_id
+
+            status = "ONLINE" if node.available else "OFFLINE"
+
+            self.node_details_label.setText(
                 f"STATION: {node_id} | "
                 f"Type: {node.kind} | "
-                f"Processing time: {node.processing_time}"
+                f"Status: {status}"
             )
+
+            self.processing_time_input.setValue(node.processing_time)
+            self.queue_capacity_input.setValue(node.queue_capacity)
+
+            self.node_status_button.setText(
+                "Take Offline" if node.available else "Bring Online"
+            )
+
+            self.set_node_controls_enabled(editable)
+            self.set_conveyor_controls_enabled(False)
+
         elif data[0] == "conveyor":
             source, destination = data[1], data[2]
             conveyor = self.airport.get_conveyor(source, destination)
+
+            self.selected_conveyor = (source, destination)
+
             status = "ONLINE" if conveyor.available else "OFFLINE"
+
             self.details_label.setText(
                 f"CONVEYOR: {source} → {destination} | "
-                f"Travel time: {conveyor.travel_time} | "
-                f"Capacity: {conveyor.capacity} | "
                 f"Status: {status}"
             )
+
+            self.capacity_input.setValue(conveyor.capacity)
+            self.travel_time_input.setValue(conveyor.travel_time)
+
+            self.conveyor_status_button.setText(
+                "Take Offline" if conveyor.available else "Bring Online"
+            )
+
+            self.set_conveyor_controls_enabled(editable)
+            self.set_node_controls_enabled(False)
 
     def refresh_animation(self):
         if self.simulation is None:
@@ -270,3 +372,87 @@ class SimulationView(QWidget):
             self.simulation,
             fraction,
         )
+
+    def set_conveyor_controls_enabled(self, enabled):
+        self.conveyor_status_button.setEnabled(enabled)
+        self.capacity_input.setEnabled(enabled)
+        self.travel_time_input.setEnabled(enabled)
+        self.apply_conveyor_button.setEnabled(enabled)
+
+    def toggle_conveyor_status(self):
+        if self.selected_conveyor is None:
+            return
+
+        if self.simulation.time != 0 or self.timer.isActive():
+            return
+
+        source, destination = self.selected_conveyor
+        conveyor = self.airport.get_conveyor(source, destination)
+
+        self.airport.set_conveyor_status(
+            source,
+            destination,
+            not conveyor.available,
+        )
+
+        self.network_view.update_conveyor_visual(source, destination)
+        self.show_item_details(
+            ("conveyor", source, destination)
+        )
+
+    def apply_conveyor_changes(self):
+        if self.selected_conveyor is None:
+            return
+
+        if self.simulation.time != 0 or self.timer.isActive():
+            return
+
+        source, destination = self.selected_conveyor
+        conveyor = self.airport.get_conveyor(source, destination)
+
+        conveyor.capacity = self.capacity_input.value()
+        conveyor.travel_time = self.travel_time_input.value()
+
+        self.show_item_details(
+            ("conveyor", source, destination)
+        )
+
+    def set_node_controls_enabled(self, enabled):
+        self.node_status_button.setEnabled(enabled)
+        self.processing_time_input.setEnabled(enabled)
+        self.queue_capacity_input.setEnabled(enabled)
+        self.apply_node_button.setEnabled(enabled)
+
+
+    def toggle_node_status(self):
+        if self.selected_node is None:
+            return
+
+        if self.simulation.time != 0 or self.timer.isActive():
+            return
+
+        node = self.airport.nodes[self.selected_node]
+
+        self.airport.set_node_status(
+            self.selected_node,
+            not node.available,
+        )
+        self.network_view.update_node_visual(self.selected_node)
+
+        self.show_item_details(("node", self.selected_node))
+        
+
+
+    def apply_node_changes(self):
+        if self.selected_node is None:
+            return
+
+        if self.simulation.time != 0 or self.timer.isActive():
+            return
+
+        node = self.airport.nodes[self.selected_node]
+
+        node.processing_time = self.processing_time_input.value()
+        node.queue_capacity = self.queue_capacity_input.value()
+
+        self.show_item_details(("node", self.selected_node))

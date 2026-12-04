@@ -9,6 +9,12 @@ def dijkstra(airport, start, destination):
     if destination not in airport.nodes:
         raise ValueError(f"Unknown destination node: {destination}")
 
+    if not airport.nodes[start].available:
+        return None, float("inf")
+
+    if not airport.nodes[destination].available:
+        return None, float("inf")
+
     distances = {node: float("inf") for node in airport.nodes}
     previous = {node: None for node in airport.nodes}
 
@@ -31,6 +37,9 @@ def dijkstra(airport, start, destination):
                 continue
 
             neighbor = conveyor.destination
+
+            if not airport.nodes[neighbor].available:
+                continue
 
             new_distance = (
                 current_distance

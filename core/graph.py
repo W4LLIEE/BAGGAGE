@@ -8,7 +8,8 @@ class Node:
     kind: str
     processing_time: int = 0
     position: tuple[int, int] = (0, 0)
-
+    available: bool = True
+    queue_capacity: int = 100
 
 @dataclass
 class Conveyor:
@@ -82,7 +83,12 @@ class AirportGraph:
 
         conveyor.available = available
 
+    def set_node_status(self, node_id: str, available: bool):
+        if node_id not in self.nodes:
+            raise ValueError(f"Unknown node: {node_id}")
 
+        self.nodes[node_id].available = available
+        
     def node_count(self):
         return len(self.nodes)
 
