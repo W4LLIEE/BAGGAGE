@@ -110,10 +110,7 @@ class AnalyticsView(QWidget):
         middle.setHorizontalSpacing(14)
         middle.setVerticalSpacing(12)
 
-        outcomes = self._panel("Delivery outcomes")
-        outcomes_layout = QVBoxLayout()
-        outcomes_layout.setContentsMargins(16, 14, 16, 16)
-        outcomes_layout.setSpacing(10)
+        outcomes, outcomes_layout = self._panel("Delivery outcomes")
 
         self.outcome_summary = QLabel("No bags have been processed yet.")
         self.outcome_summary.setObjectName("sectionSubtitle")
@@ -131,13 +128,10 @@ class AnalyticsView(QWidget):
         self.outcome_legend.setObjectName("sectionSubtitle")
         outcomes_layout.addWidget(self.outcome_legend)
         outcomes_layout.addStretch()
-        outcomes.setLayout(outcomes_layout)
 
         # Average delivery time breakdown
-        breakdown = self._panel("Average delivery time breakdown")
-        breakdown_layout = QVBoxLayout()
-        breakdown_layout.setContentsMargins(16, 14, 16, 16)
-        breakdown_layout.setSpacing(10)
+        breakdown, breakdown_layout = self._panel("Average delivery time breakdown")
+
 
         self.breakdown_rows = {}
 
@@ -169,8 +163,6 @@ class AnalyticsView(QWidget):
 
             self.breakdown_rows[key] = (value, bar)
 
-        breakdown.setLayout(breakdown_layout)
-
         middle.addWidget(outcomes, 0, 0)
         middle.addWidget(breakdown, 0, 1)
         middle.setColumnStretch(0, 1)
@@ -179,10 +171,36 @@ class AnalyticsView(QWidget):
         layout.addLayout(middle)
 
         # Station performance
-        station_panel = self._panel("Station performance")
-        station_layout = QVBoxLayout()
-        station_layout.setContentsMargins(16, 14, 16, 16)
-        station_layout.setSpacing(10)
+        station_panel, station_layout = self._panel("Station performance")
+
+        # Average delivery time by priority
+        priority_panel, priority_layout = self._panel(
+            "Average delivery time by priority"
+        )
+
+        self.priority_rows = {}
+
+        priorities = {
+            1: "High",
+            2: "Normal",
+            3: "Low",
+        }
+
+        for priority, name in priorities.items():
+            row = QHBoxLayout()
+
+            label = QLabel(name)
+            value = QLabel("—")
+            value.setObjectName("barValue")
+
+            row.addWidget(label)
+            row.addStretch()
+            row.addWidget(value)
+
+            priority_layout.addLayout(row)
+            self.priority_rows[priority] = value
+
+        layout.addWidget(priority_panel)
 
         station_description = QLabel(
             "Workload and utilization across the airport's processing stations."
@@ -214,7 +232,6 @@ class AnalyticsView(QWidget):
         self.station_table.setMinimumHeight(320)
 
         station_layout.addWidget(self.station_table)
-        station_panel.setLayout(station_layout)
         layout.addWidget(station_panel)
 
         # Additional metrics
@@ -302,13 +319,14 @@ class AnalyticsView(QWidget):
         panel.setFrameShape(QFrame.Shape.StyledPanel)
 
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(16, 14, 16, 16)
+        layout.setSpacing(10)
 
         heading = QLabel(title)
         heading.setStyleSheet("font-size: 15px; font-weight: 650;")
         layout.addWidget(heading)
 
-        return panel
+        return panel, layout
 
     def refresh(self, simulation=None):
         if simulation is not None:
@@ -377,6 +395,18 @@ class AnalyticsView(QWidget):
             label.setText(f"{value:,.2f} ticks")
             bar.setValue(round(value / largest * 100) if largest else 0)
 
+        # Average delivery time by priority
+        priority_averages = stats["average_delivery_by_priority"]
+
+        for priority, label in self.priority_rows.items():
+            average = priority_averages.get(priority)
+
+            label.setText(
+                f"{average:,.2f} ticks"
+                if average is not None
+                else "No deliveries"
+            )
+            
         self.minimum_card.set_value(
             f'{stats["minimum_delivery_time"]:,.0f}', "Ticks"
         )
