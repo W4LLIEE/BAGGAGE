@@ -1,93 +1,114 @@
 # BAGGAGE
 ### Airport Baggage Routing and Management Simulation
 
-BAGGAGE is a Python-based airport baggage handling simulation built to demonstrate the practical use of **data structures and algorithms**.
+BAGGAGE is a Python desktop application that simulates how luggage moves through an airport conveyor network. It was developed as a Data Structures and Algorithms project to demonstrate how graphs, heaps, queues, hash maps, and shortest-path algorithms can solve a practical routing and scheduling problem.
 
-It models baggage moving through an airport conveyor network, from check-in stations to flight loading areas. The simulation handles routing, priority-based processing, conveyor capacity, congestion, and equipment failures.
-
-The project also includes a graphical interface for visualizing the airport network and observing baggage movement in real time.
+Bags travel from check-in stations to their assigned flight-loading stations. The simulation accounts for conveyor travel times and capacities, station processing times, baggage priorities, congestion, and equipment failures.
 
 ## Features
 
-### Airport Simulation
-- Simulates an airport network containing **20 stations and 24 conveyor routes**.
-- Generates baggage with different destinations and priorities.
-- Supports configurable baggage count and arrival rate.
-- Models station processing times and limited conveyor capacity.
-- Detects unavailable conveyors and reroutes baggage when possible.
-- Tracks baggage status throughout the simulation.
-
-### Graphical Interface
-- Interactive airport network visualization.
-- Animated baggage movement along conveyors.
-- Different colors for baggage destinations and priority levels.
-- Live statistics for delivered, waiting, processing, in-transit, blocked, and lost baggage.
+### 1. Airport Simulation
+- Run baggage simulations with a configurable number of bags and arrival rate.
+- Generate baggage with random check-in stations, flight destinations, and priority levels.
+- Model station processing times, queue capacities, and conveyor travel times and capacities.
+- Start, pause, reset, and adjust simulation speed.
 - Select stations and conveyors to inspect their properties.
-- Adjustable simulation speed, with start, pause, and reset controls.
-- Zoom in and out of the airport network.
+- Take stations or conveyors offline and bring them back online.
+- Automatically check remaining routes and reroute baggage when a route becomes unavailable.
+- Track baggage states: waiting, processing, in transit, blocked, delivered, and lost.
 
-### Performance Analysis
-The simulation records:
+### 2. Airport Network Generation and Building
+- **Default airport:** Start with a predefined network of 20 stations and 24 conveyor connections.
+- **Random airport generation:** Generate layered airport layouts with varying station counts, processing times, queue capacities, conveyor travel times, and capacities.
+- **Reproducible maps:** Enter a map seed to generate the same random layout again; use the random setting for a new layout.
+- **Airport Builder:** Create a network from scratch by placing stations and connecting them with directed conveyors.
+- Edit station and conveyor properties, remove selected elements, validate the network, and load the built airport into the simulation.
+
+### 3. Visualization
+- Interactive airport network with zoom controls and selectable stations and conveyors.
+- Animated baggage markers while bags travel along conveyors.
+- Each loading destination has a distinct color; baggage uses the matching destination color so its target can be identified visually.
+- Baggage priority is also indicated on travelling markers.
+- Live simulation counters for total, delivered, waiting, processing, in-transit, blocked, and lost bags.
+- Visual status changes for unavailable stations and conveyors.
+
+### 4. Analytics
+The Analytics tab summarizes the current simulation, including:
+- Total bags, delivered bags, delivery rate, lost bags, and simulation time.
 - Average, minimum, and maximum delivery time.
-- Station waiting, processing, and conveyor transit times.
-- Congestion events and successful reroutes.
-- Station utilization and bottleneck identification.
-- Delivery times grouped by baggage priority.
-- Baggage tracking consistency checks.
+- Average delivery time grouped by baggage priority.
+- Delivery-time breakdown: station waiting, station processing, conveyor waiting, and conveyor transit.
+- Station-level bags served, utilization, peak queue length, and blocked ticks.
+- Busiest station, congestion waits, and successful reroutes.
 
 ## Data Structures and Algorithms
 
-A central goal of BAGGAGE is to implement and demonstrate fundamental data structures and algorithms in a realistic environment.
+The project uses custom data structure implementations alongside graph-based routing.
 
-| Structure / Algorithm | Application |
+| Structure / Algorithm | How it is used |
 |---|---|
-| Graph (Adjacency List) | Represents airport stations and conveyor connections |
-| Dijkstra's Algorithm | Finds routes using conveyor travel and station processing times |
-| Binary Min-Heap | Efficiently schedules pending baggage arrivals and supports priority operations |
-| Priority Queue | Processes baggage according to priority |
-| Hash Map | Stores and retrieves baggage records by ID |
-| Linked List Queue | Implements FIFO queue operations |
+| Graph with adjacency list | Stores airport stations and their outgoing conveyor connections. |
+| Dijkstra's algorithm | Finds a minimum-cost available route to a bag's destination. |
+| Binary min-heap | Supports Dijkstra's priority ordering and schedules baggage arrivals. |
+| Priority queue | Selects station waiting baggage by priority; equal-priority bags retain arrival order. |
+| Hash map | Stores baggage records by unique bag ID for efficient lookup. |
+| Linked-list queue | Provides a separate FIFO queue implementation. |
 
-The project includes custom implementations of the heap, priority queue, linked-list queue, and graph-based routing logic.
+### Routing Cost
 
-## Airport Network
+The route cost includes both conveyor travel time and the processing time at the next station:
 
-The simulated airport contains several types of stations:
+`new cost = current cost + conveyor travel time + next station processing time`
 
-- Check-in stations
-- Induction stations
-- Security scanners
-- Junctions
-- Sorting machines
-- Flight loading stations
+Unavailable stations and conveyors are excluded from route calculation. If a bag's remaining route becomes unusable, the simulation attempts to calculate a new route from its current station.
 
-Each conveyor has a travel time, capacity, and availability status. Each station has an associated processing time.
+### Baggage Priorities
 
-When a conveyor becomes unavailable, the simulation checks whether the current route is still usable and attempts to find an alternative route.
+Bags are assigned one of three priority levels:
+- **1 — High**
+- **2 — Normal**
+- **3 — Low**
+
+The baggage priority queue stores entries as `(priority, insertion_counter, bag)`. The insertion counter preserves FIFO order among bags with equal priority.
+
+### Complexity Overview
+
+Let `V` be the number of stations, `E` the number of conveyor connections, and `n` the number of stored items.
+
+| Operation | Time complexity |
+|---|---|
+| Read adjacency-list neighbors | `O(degree(v))` |
+| Min-heap insert / remove minimum | `O(log n)` |
+| Min-heap peek | `O(1)` |
+| Priority-queue enqueue / dequeue | `O(log n)` |
+| Hash-map lookup (average) | `O(1)` |
+| Linked-list queue enqueue / dequeue / peek | `O(1)` |
+| Dijkstra with a binary min-heap | `O((V + E) log V)` |
 
 ## Project Structure
 
 ```text
 BAGGAGE/
 ├── app/
-│   ├── __init__.py
 │   ├── main.py
 │   ├── window.py
 │   ├── simulation_view.py
-│   └── airport_scene.py
+│   ├── analytics_view.py
+│   ├── airport_scene.py
+│   └── airport_builder.py
 ├── core/
 │   ├── airport.py
 │   ├── baggage.py
 │   ├── baggage_manager.py
 │   ├── generator.py
 │   ├── graph.py
+│   ├── map_generator.py
 │   ├── min_heap.py
 │   ├── priority_queue.py
 │   ├── queue.py
 │   ├── routing.py
 │   └── simulation.py
 ├── tests/
-│   ├── __init__.py
 │   ├── test_baggage.py
 │   ├── test_baggage_manager.py
 │   ├── test_graph.py
@@ -96,7 +117,6 @@ BAGGAGE/
 │   ├── test_routing.py
 │   ├── test_simulation.py
 │   └── test_simulation_scenarios.py
-├── main.py
 ├── requirements.txt
 └── README.md
 ```
@@ -104,9 +124,9 @@ BAGGAGE/
 ## Requirements
 
 - Python 3
-- PySide6 6.12.1
+- PySide6 (version specified in `requirements.txt`)
 
-The core simulation and its data structures use Python's standard library. PySide6 is required for the graphical interface.
+The simulation engine and custom data structures use Python's standard library. PySide6 is required for the graphical interface.
 
 ## Getting Started
 
@@ -117,21 +137,21 @@ git clone https://github.com/W4LLIEE/BAGGAGE.git
 cd BAGGAGE
 ```
 
-### 2. Create a Virtual Environment (Recommended)
+### 2. Create and Activate a Virtual Environment (Recommended)
 
 ```bash
 python -m venv .venv
 ```
 
-Activate it:
-
 **Linux / macOS**
+
 ```bash
 source .venv/bin/activate
 ```
 
 **Windows**
-```bash
+
+```bat
 .venv\Scripts\activate
 ```
 
@@ -141,56 +161,40 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Launch the Application
+### 4. Run the Application
 
 ```bash
 python -m app.main
 ```
 
-This launches the BAGGAGE graphical interface. Open the Simulation tab to configure and run a baggage handling simulation.
+The application opens with three tabs: **Simulation**, **Analytics**, and **Airport Builder**. Start with the default airport, generate a random map, or build a custom airport before running a simulation.
 
-## Running Tests
+## Testing
 
-### Automated Scenario Tests
+Run the automated simulation scenario tests with:
 
 ```bash
 python -m unittest discover -s tests -p "test_simulation_scenarios.py" -v
 ```
 
-The automated suite currently covers four scenarios:
+The scenario suite covers:
 
-1. **Deterministic Generation:** Verifies that a fixed random seed produces identical baggage datasets.
-2. **Mid-Simulation Rerouting:** Tests whether baggage can reach its destination after a conveyor failure.
-3. **Conveyor Congestion:** Tests baggage handling when conveyor capacity is restricted.
-4. **Combined Stress Scenario:** Simulates 1,000 bags with reduced conveyor capacities and a mid-simulation failure.
+1. **Deterministic generation:** A fixed random seed produces the same baggage dataset.
+2. **Mid-simulation rerouting:** Bags can still reach their destination after a conveyor failure.
+3. **Conveyor congestion:** Restricted conveyor capacity causes waiting while bags are still delivered.
+4. **Combined stress scenario:** Runs 1,000 bags with reduced conveyor capacities and a mid-simulation conveyor failure. It checks delivery outcomes, rerouting, congestion, time accounting, and baggage tracking consistency.
 
-### Individual Demonstrations
-
-The other scripts in `tests/` demonstrate individual components. For example:
+Other files in `tests/` contain standalone demonstrations of individual components, such as baggage management, graph operations, routing, heaps, and queues. They can be run individually, for example:
 
 ```bash
-python -m tests.test_simulation
 python -m tests.test_routing
 python -m tests.test_priority_queue
+python -m tests.test_queue
 ```
-
-These are standalone demonstrations, not part of the automated `unittest` suite.
-
-## Future Development
-
-Planned improvements include:
-
-- **Data Structure Lab:** Switch between alternative data structures and algorithms to compare their performance and effects on simulation behavior.
-- **Algorithm Benchmarking:** Compare execution time, operation counts, memory usage, and simulation outcomes using consistent scenarios.
-- **Airport Builder:** Create and customize airport networks.
-- **Random Network Generation:** Generate different airport layouts and network configurations.
-- **Expanded Analytics:** Visualize bottlenecks, congestion, throughput, and algorithm comparisons.
 
 ## Project Status
 
-The core simulation engine, custom data structures, routing logic, scenario tests, and initial graphical interface have been implemented.
-
-The Analytics tab and planned comparison and airport-building tools are still under development.
+The project includes the simulation engine, custom data structures, Dijkstra routing, failure handling and rerouting, automated scenario tests, interactive visualization, analytics, random airport generation, and a custom Airport Builder.
 
 ---
 
