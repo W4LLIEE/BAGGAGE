@@ -1,12 +1,10 @@
 from PySide6.QtWidgets import (
     QMainWindow,
     QTabWidget,
-    QWidget,
-    QVBoxLayout,
-    QLabel,
 )
 from core.airport import create_airport
 from app.simulation_view import SimulationView
+from app.analytics_view import AnalyticsView
 
 
 class MainWindow(QMainWindow):
@@ -21,19 +19,15 @@ class MainWindow(QMainWindow):
 
         self.airport = create_airport()
         self.simulation_tab = SimulationView(self.airport)
-        self.analytics_tab = self.create_placeholder("Live Analytics")
+
+        # Always fetch the current simulation, including after a reset.
+        self.analytics_tab = AnalyticsView(self.simulation_tab.simulation)
 
         self.tabs.addTab(self.simulation_tab, "Simulation")
         self.tabs.addTab(self.analytics_tab, "Analytics")
 
-    def create_placeholder(self, title):
-        page = QWidget()
-        layout = QVBoxLayout(page)
+        self.tabs.currentChanged.connect(self.on_tab_changed)
 
-        label = QLabel(title)
-        label.setStyleSheet("font-size: 24px; font-weight: bold;")
-
-        layout.addWidget(label)
-        layout.addStretch()
-
-        return page
+    def on_tab_changed(self, index):
+        if index == 1:
+            self.analytics_tab.refresh(self.simulation_tab.simulation)
