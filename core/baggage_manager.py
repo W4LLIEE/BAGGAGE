@@ -1,24 +1,25 @@
 from core.baggage import Baggage
+from core.hash_table import HashTable
 
 
 class BaggageManager:
     def __init__(self):
-        self.bags: dict[str, Baggage] = {}
+        self.bags = HashTable()
 
     def register_bag(self, bag: Baggage):
-        if bag.bag_id in self.bags:
+        if self.bags.contains(bag.bag_id):
             raise ValueError(f"Duplicate baggage ID: {bag.bag_id}")
 
-        self.bags[bag.bag_id] = bag
+        self.bags.put(bag.bag_id, bag)
 
     def get_bag(self, bag_id: str):
         return self.bags.get(bag_id)
 
     def remove_bag(self, bag_id: str):
-        return self.bags.pop(bag_id, None)
+        return self.bags.remove(bag_id)
 
     def get_all_bags(self):
-        return list(self.bags.values())
+        return self.bags.values()
 
     def count(self):
         return len(self.bags)
