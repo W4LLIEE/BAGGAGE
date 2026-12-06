@@ -25,12 +25,18 @@ class AirportNetworkView(QGraphicsView):
 
     NODE_COLOR = "#64748B"
 
-    DESTINATION_COLORS = {
-        "MAKE-01": "#22D3EE",
-        "MAKE-02": "#A78BFA",
-        "MAKE-03": "#FBBF24",
-        "MAKE-04": "#34D399",
-    }
+    DESTINATION_PALETTE = [
+        "#22D3EE",  # Cyan
+        "#A78BFA",  # Purple
+        "#FBBF24",  # Yellow
+        "#34D399",  # Green
+        "#FB7185",  # Pink
+        "#60A5FA",  # Blue
+        "#F97316",  # Orange
+        "#A3E635",  # Lime
+        "#E879F9",  # Magenta
+        "#2DD4BF",  # Teal
+    ]
 
     PRIORITY_COLORS = {
         1: "#EF4444",  # High
@@ -42,6 +48,18 @@ class AirportNetworkView(QGraphicsView):
         super().__init__(parent)
 
         self.airport = airport
+
+        loading_stations = sorted(
+            node_id
+            for node_id, node in airport.nodes.items()
+            if node.kind == "loading"
+        )
+
+        self.destination_colors = {
+            node_id: self.DESTINATION_PALETTE[i % len(self.DESTINATION_PALETTE)]
+            for i, node_id in enumerate(loading_stations)
+        }
+
         self.scene = QGraphicsScene(self)
         self.setScene(self.scene)
 
@@ -233,8 +251,8 @@ class AirportNetworkView(QGraphicsView):
 
         if not node.available:
             color = "#E74C3C"
-        elif node_id in self.DESTINATION_COLORS:
-            color = self.DESTINATION_COLORS[node_id]
+        elif node_id in self.destination_colors:
+            color = self.destination_colors[node_id]
         else:
             color = self.NODE_COLOR
 
@@ -277,8 +295,8 @@ class AirportNetworkView(QGraphicsView):
 
         if not node.available:
             color = "#E74C3C"
-        elif node_id in self.DESTINATION_COLORS:
-            color = self.DESTINATION_COLORS[node_id]
+        elif node_id in self.destination_colors:
+            color = self.destination_colors[node_id]
         else:
             color = self.NODE_COLOR
 
@@ -385,7 +403,7 @@ class AirportNetworkView(QGraphicsView):
                 bag.priority, "#FFFFFF"
             )
 
-            destination_color = self.DESTINATION_COLORS.get(
+            destination_color = self.destination_colors.get(
                 bag.destination, "#64748B"
             )
 

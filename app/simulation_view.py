@@ -1,4 +1,4 @@
-from PySide6.QtCore import QTimer, QElapsedTimer
+from PySide6.QtCore import QTimer, QElapsedTimer, Signal
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -15,10 +15,14 @@ from core.simulation import BaggageSimulation
 from core.generator import generate_bags
 from core.baggage import BaggageStatus
 from app.airport_scene import AirportNetworkView
+from core.map_generator import generate_random_airport
 
 
 
 class SimulationView(QWidget):
+
+    airport_changed = Signal(object)
+
     def __init__(self, airport):
         super().__init__()
 
@@ -39,6 +43,7 @@ class SimulationView(QWidget):
 
     def build_ui(self):
         main_layout = QVBoxLayout(self)
+        self.main_layout = main_layout
 
         # Header
         title = QLabel("Airport Simulation")
@@ -62,6 +67,16 @@ class SimulationView(QWidget):
         self.speed.setCurrentText("1x")
         self.speed.currentTextChanged.connect(self.update_speed)
 
+        self.map_seed = QSpinBox()
+        self.map_seed.setRange(-1, 999999)
+        self.map_seed.setValue(-1)
+        self.map_seed.setToolTip(
+            "-1 generates a random map. Any other number reproduces a specific map."
+        )
+
+        config_layout.addWidget(QLabel("Map seed:"))
+        config_layout.addWidget(self.map_seed)
+        
         config_layout.addWidget(QLabel("Total bags:"))
         config_layout.addWidget(self.bag_count)
 
@@ -89,6 +104,11 @@ class SimulationView(QWidget):
         controls.addWidget(self.reset_button)
 
         main_layout.addLayout(controls)
+
+        self.generate_map_button = QPushButton("Generate Random Map")
+        self.generate_map_button.clicked.connect(self.generate_random_map)
+
+        controls.addWidget(self.generate_map_button)
 
         # Interactive airport network
         self.network_view = AirportNetworkView(self.airport)
@@ -456,3 +476,59 @@ class SimulationView(QWidget):
         node.queue_capacity = self.queue_capacity_input.value()
 
         self.show_item_details(("node", self.selected_node))
+
+    def generate_random_map(self):
+        self.pause()
+
+        seed = self.map_seed.value()
+
+        airport = generate_random_airport(
+            seed=None if seed == -1 else seed
+        )
+
+        self.load_airport(airport)
+
+        self.status_label.setText(
+            f"Status: Random map generated "
+            f"({self.airport.node_count()} stations, "
+            f"{self.airport.conveyor_count()} conveyors)"
+        )
+        
+    def load_airport(self, airport):
+        self.pause()
+
+        self.airport = airport
+
+        old_view = self.network_view
+
+        self.network_view = AirportNetworkView(self.airport)
+        self.network_view.item_selected.connect(
+            self.show_item_details
+        )
+
+        self.main_layout.replaceWidget(
+            old_view,
+            self.network_view,
+        )
+
+        old_view.deleteLater()
+
+        self.selected_node = None
+        self.selected_conveyor = None
+
+        self.set_node_controls_enabled(False)
+        self.set_conveyor_controls_enabled(False)
+
+        self.node_details_label.setText(
+            "Select a station to inspect it."
+        )
+        self.details_label.setText(
+            "Select a station or conveyor to inspect it."
+        )
+
+        self.reset_simulation()
+
+        self.network_view.update_simulation(self.simulation)
+        self.network_view.reset_zoom()
+
+        self.airport_changed.emit(self.airport)
